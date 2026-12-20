@@ -1,6 +1,6 @@
 # 手工验收清单（ACCEPTANCE）
 
-> 线上地址：https://jets-premiere-mobility-palace.trycloudflare.com
+> 线上地址：https://622ce3c22e2f23.app.lhr.life
 > 演示账号：`demo` / `Demo@12345`
 
 ## 1. 上线可用性

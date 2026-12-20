@@ -6,12 +6,12 @@
 
 | 项目 | 地址 |
 |------|------|
-| 线上访问地址 | https://jets-premiere-mobility-palace.trycloudflare.com |
-| 健康检查 | https://jets-premiere-mobility-palace.trycloudflare.com/health |
+| 线上访问地址 | https://622ce3c22e2f23.app.lhr.life |
+| 健康检查 | https://622ce3c22e2f23.app.lhr.life/health |
 | Git 仓库 | https://github.com/liweha/today-eat |
 | 演示账号 | `demo` / `Demo@12345`（登录页可「一键体验演示账号」） |
 
-> 线上环境由本机 `src/supervisor.mjs`（蓝绿发布守护进程）对外提供服务，公网入口为 Cloudflare Tunnel 提供的 HTTPS 地址；`/health` 返回的 `version` 即当前线上提交号前 7 位。
+> 线上环境由本机 `src/supervisor.mjs`（蓝绿发布守护进程）对外提供服务，公网入口为 localhost.run 提供的 HTTPS 反向隧道地址；`/health` 返回的 `version` 即当前线上提交号前 7 位。
 
 ---
 
@@ -124,7 +124,7 @@ npm start                   # 构建并以 supervisor 方式监听 $PORT（默�
 - 部署手册：[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 - 手工验收清单：[docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)
 
-简要流程：服务器（Windows 本机）执行 `npm start` 启动 supervisor → 通过 Cloudflare Tunnel 暴露 HTTPS 入口 → 在 GitHub 仓库 Settings → Secrets 填写 `DEPLOY_URL`、`DEPLOY_TOKEN` → 向 `main` push 即自动发布。
+简要流程：服务器（Windows 本机）执行 `npm start` 启动 supervisor → 通过 localhost.run SSH 反向隧道暴露 HTTPS 入口 → 在 GitHub 仓库 Settings → Secrets 填写 `DEPLOY_URL`、`DEPLOY_TOKEN` → 向 `main` push 即自动发布。
 
 回滚方式（任选其一）：
 - 流水线内自动回滚（冒烟失败时触发）；
