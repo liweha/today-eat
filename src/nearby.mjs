@@ -4,7 +4,7 @@ import {
   mapOsmCategory, categoryLabel, cleanString, haversineMeters,
 } from './utils.mjs';
 
-export const RADIUS_M = 8000;
+export const RADIUS_M = 5000;
 const SOURCE = 'OpenStreetMap · Photon';
 const DEFAULT_BASE = 'https://photon.komoot.io/api/';
 const SEARCH_TERMS = ['restaurant', 'cafe', '美食'];
