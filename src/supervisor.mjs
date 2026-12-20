@@ -300,7 +300,12 @@ async function handleDeploy(req, res) {
 
     fs.rmSync(targetDir, { recursive: true, force: true });
     fs.mkdirSync(targetDir, { recursive: true });
-    const tar = spawnSync('tar', ['-xzf', tgzPath, '-C', targetDir, '--strip-components=1'], { encoding: 'utf8', timeout: 30_000 });
+    // 使用相对路径 + cwd：Windows 下 Git 自带 GNU tar 会把 "D:/..." 误判为远程主机
+    const tar = spawnSync('tar', [
+      '-xzf', path.basename(tgzPath),
+      '-C', path.relative(TMP_DIR, targetDir),
+      '--strip-components=1',
+    ], { encoding: 'utf8', timeout: 30_000, cwd: TMP_DIR });
     if (tar.error || tar.status !== 0) {
       throw new Error(`发布包解压失败: ${tar.error ? tar.error.message : (tar.stderr || tar.stdout || '').trim().slice(0, 300)}`);
     }
