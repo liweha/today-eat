@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>今天吃什么 · 固定入口</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 24px; background: #fbf3e6; color: #3a2c1f;
+      font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .card {
+      width: 100%; max-width: 460px; background: #fffdf8; border: 1px solid #f0dfc4;
+      border-radius: 20px; padding: 36px 30px 28px; text-align: center;
+      box-shadow: 0 18px 44px rgba(120, 82, 40, .12);
+    }
+    .logo { font-size: 44px; line-height: 1; margin-bottom: 10px; }
+    h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: .5px; }
+    .sub { margin: 0 0 22px; font-size: 13px; color: #8a7560; }
+    .spinner {
+      width: 30px; height: 30px; margin: 4px auto 14px; border-radius: 50%;
+      border: 3px solid #f1dfc3; border-top-color: #e2703a; animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .status { font-size: 15px; min-height: 24px; margin-bottom: 8px; }
+    .hint { font-size: 12.5px; color: #8a7560; line-height: 1.7; margin: 0 0 16px; word-break: break-all; }
+    .actions { display: none; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    button, a.btn {
+      display: inline-block; padding: 10px 22px; border-radius: 999px; border: 0; cursor: pointer;
+      font-size: 14px; font-weight: 600; text-decoration: none; font-family: inherit;
+    }
+    button { background: #e2703a; color: #fff; }
+    a.btn { background: #f6e8d4; color: #7a4a22; }
+    .foot { margin-top: 22px; padding-top: 14px; border-top: 1px dashed #ecd9bd; font-size: 12px; color: #a08c76; }
+    .err .spinner { display: none; }
+    .err .actions { display: flex; }
+  </style>
+</head>
+<body>
+  <div class="card" id="card">
+    <div class="logo">🍜</div>
+    <h1>今天吃什么</h1>
+    <p class="sub">5 公里附近美食 · 随机决策</p>
+    <div class="spinner" id="spin"></div>
+    <div class="status" id="status">正在连接演示站点…</div>
+    <p class="hint" id="hint">本页是固定入口，会自动跳转到当前可用的最新演示地址，您无需收藏会变化的临时链接。</p>
+    <div class="actions">
+      <button id="retry" type="button">重新检测</button>
+      <a class="btn" id="direct" href="#" target="_blank" rel="noopener">直接打开新窗口</a>
+    </div>
+    <div class="foot">Today Eat · 全栈实训项目固定访问入口</div>
+  </div>
+  <script>
+    (function () {
+      var card = document.getElementById('card');
+      var statusEl = document.getElementById('status');
+      var hintEl = document.getElementById('hint');
+      var directEl = document.getElementById('direct');
+      var tries = 0, target = '';
+
+      function setErr(msg) {
+        card.classList.add('err');
+        statusEl.textContent = msg;
+      }
+      function setWait(msg) {
+        card.classList.remove('err');
+        statusEl.textContent = msg;
+      }
+      function ping(url) {
+        var ctrl = new AbortController();
+        var timer = setTimeout(function () { ctrl.abort(); }, 8000);
+        return fetch(url + '/health', { cache: 'no-store', signal: ctrl.signal })
+          .then(function (r) { clearTimeout(timer); return r.ok; })
+          .catch(function () { clearTimeout(timer); return false; });
+      }
+      function discover() {
+        return fetch('site-url.json?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('bad json')); })
+          .then(function (j) { return String(j.url || '').replace(/\/+$/, ''); })
+          .catch(function () { return ''; });
+      }
+      function run() {
+        tries++;
+        setWait('正在连接演示站点…');
+        discover().then(function (url) {
+          if (!url) {
+            if (tries < 3) { setTimeout(run, 1500); return; }
+            setErr('暂时无法读取最新地址，请点击「重新检测」重试。');
+            return;
+          }
+          target = url;
+          directEl.href = url;
+          hintEl.textContent = '最新演示地址：' + url;
+          setWait('正在唤醒演示站点…');
+          ping(url).then(function (ok) {
+            if (ok) {
+              statusEl.textContent = '连接成功，正在为您打开…';
+              location.replace(url + '/');
+            } else if (tries < 3) {
+              setTimeout(run, 2500);
+            } else {
+              setErr('演示站点暂时离线（本机服务可能已关闭）。请在电脑上双击项目根目录的 start-services.cmd 后点击「重新检测」。');
+            }
+          });
+        });
+      }
+      document.getElementById('retry').addEventListener('click', function () { tries = 0; run(); });
+      run();
+    })();
+  </script>
+</body>
+</html>
