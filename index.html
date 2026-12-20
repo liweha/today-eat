@@ -70,11 +70,16 @@
         statusEl.textContent = msg;
       }
       function ping(url) {
-        var ctrl = new AbortController();
-        var timer = setTimeout(function () { ctrl.abort(); }, 8000);
-        return fetch(url + '/health', { cache: 'no-store', signal: ctrl.signal })
-          .then(function (r) { clearTimeout(timer); return r.ok; })
-          .catch(function () { clearTimeout(timer); return false; });
+        // 用图片探针做跨域可达性检测（不依赖目标站点返回 CORS 头）
+        return new Promise(function (resolve) {
+          var img = new Image();
+          var done = false;
+          function finish(ok) { if (done) return; done = true; clearTimeout(timer); resolve(ok); }
+          var timer = setTimeout(function () { finish(false); }, 8000);
+          img.onload = function () { finish(true); };
+          img.onerror = function () { finish(false); };
+          img.src = url + '/favicon.svg?_=' + Date.now();
+        });
       }
       function discover() {
         return fetch('site-url.json?t=' + Date.now(), { cache: 'no-store' })
