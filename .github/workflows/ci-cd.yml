@@ -82,18 +82,36 @@ jobs:
       - name: 上传发布包（supervisor 蓝绿切换）
         id: deploy
         run: |
-          set -euo pipefail
+          set -uo pipefail
           VERSION="${SHA:0:7}"
           echo "deploy version=$VERSION"
+          rc=0
           code=$(curl -sS -m 90 -o deploy.out -w '%{http_code}' -X POST "$DEPLOY_URL/internal/deploy" \
             -H "x-deploy-token: $DEPLOY_TOKEN" \
             -H "x-deploy-sha: $SHA" \
             -H "Content-Type: application/gzip" \
-            --data-binary @release/release.tgz)
-          cat deploy.out; echo
-          echo "http=$code"
-          test "$code" = "200"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+            --data-binary @release/release.tgz) || rc=$?
+          if [ -f deploy.out ]; then cat deploy.out; echo; fi
+          echo "http=$code curl_rc=$rc"
+          if [ "$code" = "200" ] && grep -q '"ok":true' deploy.out; then
+            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 免费隧道链路可能在响应阶段断开（curl 52/28），此时服务端往往已部署成功：
+          # 轮询公网 /health，若版本号已切到本次提交则视为部署成功。
+          echo "::warning::上传响应未正常返回（http=$code rc=$rc），改为轮询 /health 确认版本 $VERSION"
+          for i in $(seq 1 30); do
+            body=$(curl -sS -m 15 "$DEPLOY_URL/health" || true)
+            echo "poll $i: $body"
+            if echo "$body" | grep -q '"status":"ok"' && echo "$body" | grep -q "\"version\":\"$VERSION\""; then
+              echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+              echo "部署已确认（轮询 /health 版本匹配 $VERSION）"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::部署未被确认：线上版本不是 $VERSION"
+          exit 1
 
       - name: 线上冒烟校验 /health
         run: |
