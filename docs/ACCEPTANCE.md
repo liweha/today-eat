@@ -1,6 +1,6 @@
 # 手工验收清单（ACCEPTANCE）
 
-> 线上地址：https://86c5e67adae74f.app.lhr.life
+> 线上地址：https://uo00vb-ip-120-230-78-237.tunnelmole.net
 > 演示账号：`demo` / `Demo@12345`
 
 ## 1. 上线可用性
