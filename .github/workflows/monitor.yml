@@ -1,0 +1,28 @@
+name: 线上健康巡检
+
+on:
+  schedule:
+    # 每 30 分钟巡检一次线上 /health（GitHub 免费额度可能有数分钟延迟）
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    name: 检查线上 /health
+    runs-on: ubuntu-latest
+    steps:
+      - name: 请求线上健康检查并校验 status / db
+        env:
+          DEPLOY_URL: ${{ secrets.DEPLOY_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_URL" || { echo "::error::缺少 DEPLOY_URL secret"; exit 1; }
+          echo "probe: $DEPLOY_URL/health"
+          body=$(curl -fsS -m 25 "$DEPLOY_URL/health" || true)
+          echo "$body"
+          echo "$body" | grep -q '"status":"ok"' || { echo "::error::线上 status 非 ok"; exit 1; }
+          echo "$body" | grep -q '"db":"ok"' || { echo "::error::线上数据库不可用"; exit 1; }
+          echo "✅ 线上健康巡检通过"
