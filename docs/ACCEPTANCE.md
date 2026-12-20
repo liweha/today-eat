@@ -1,6 +1,6 @@
 # 手工验收清单（ACCEPTANCE）
 
-> 线上地址：https://1zylzq-ip-183-36-200-152.tunnelmole.net
+> 线上地址：https://tnr3jc-ip-183-8-209-93.tunnelmole.net
 > 演示账号：`demo` / `Demo@12345`
 
 ## 1. 上线可用性
