@@ -3,7 +3,7 @@
 > 项目：**今天吃什么（Today Eat）** —— 基于定位的 5km 附近美食随机决策 Web 应用
 > 开发方式：AI 编程工具辅助（Vibe Coding），人工负责需求判断、审查、纠偏与验收
 > 代码仓库：https://github.com/liweha/today-eat
-> 线上地址：https://622ce3c22e2f23.app.lhr.life
+> 线上地址：https://86c5e67adae74f.app.lhr.life
 
 本文件记录 6 轮主要迭代：每轮包含「提示词 → AI 产出 → 审查/测试发现的问题 → 修正与证据」。其中第 3、4、5 轮都包含 **AI 出错后被测试 / 流水线真实捕获** 的记录。
 
@@ -127,6 +127,16 @@
 | 回滚后 | `f74d9eb` | `/internal/status` 显示 `active.version=f74d9eb`、`previousSha=878b615` |
 
 完整输出见 `../deliverables/rollback-drill.txt`。随后再次触发流水线（AI_LOG 文档提交）即重新部署最新版本，形成「发布 → 回滚 → 再发布」闭环。
+
+---
+
+## 第 7 轮：发布链路加固（同一 sha 重复发布 + 免费隧道域名轮换）
+
+- **现象 1**：重跑（re-run）一次已成功过的部署作业时失败：`DEPLOY_FAILED: [safe-delete] 操作失败 ... releases/7936dfb...`。
+  **原因**：`handleDeploy` 先 `fs.rmSync(targetDir)` 再解压；同一 sha 重跑时 `targetDir` 正是当前活动版本目录，被本机安全删除策略拦截。
+  **修复**：提交 `8fb47f0`，当目标目录正在服务或已存在时改用 `releases/<sha>-<时间戳>` 独立目录，不删除活动版本。修复后 run **50621735502** 通过，线上版本 `8fb47f0`。
+- **现象 2**：免费 localhost.run 隧道域名会周期性轮换（原 `622ce3c22e2f23` → `86c5e67adae74f`），轮换窗口内正在进行的流水线冒烟会失败并由「失败自动回滚」把线上切回上一版本（run **50620855786** 即为此类：部署本身成功、公网冒烟失败、回滚到 `1a829b4`）。
+  **处理**：脚本 `refresh-url.sh` 自动探测新域名并同步更新 GitHub Secret `DEPLOY_URL`；冒烟失败自动回滚到上一版本这一保护机制也因此得到真实检验。
 
 ---
 

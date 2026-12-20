@@ -6,8 +6,8 @@
 
 | 项目 | 地址 |
 |------|------|
-| 线上访问地址 | https://622ce3c22e2f23.app.lhr.life |
-| 健康检查 | https://622ce3c22e2f23.app.lhr.life/health |
+| 线上访问地址 | https://86c5e67adae74f.app.lhr.life |
+| 健康检查 | https://86c5e67adae74f.app.lhr.life/health |
 | Git 仓库 | https://github.com/liweha/today-eat |
 | 演示账号 | `demo` / `Demo@12345`（登录页可「一键体验演示账号」） |
 
