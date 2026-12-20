@@ -282,7 +282,11 @@ async function handleDeploy(req, res) {
 
   deploying = true;
   const startedAt = Date.now();
-  const targetDir = path.join(RELEASES_DIR, sha);
+  // 同一 sha 重复发布（如 Actions 重跑）时不能复用/删除正在服务的活动目录，改用带时间戳的新目录
+  let targetDir = path.join(RELEASES_DIR, sha);
+  if ((active && active.dir === targetDir) || fs.existsSync(targetDir)) {
+    targetDir = `${targetDir}-${startedAt}`;
+  }
   const tgzPath = path.join(TMP_DIR, `${sha}-${startedAt}.tgz`);
   try {
     let buf;
@@ -298,7 +302,7 @@ async function handleDeploy(req, res) {
     }
     fs.writeFileSync(tgzPath, buf);
 
-    fs.rmSync(targetDir, { recursive: true, force: true });
+    if (fs.existsSync(targetDir)) fs.rmSync(targetDir, { recursive: true, force: true });
     fs.mkdirSync(targetDir, { recursive: true });
     // Windows 下 PATH 中的 GNU tar（Git 自带）不支持盘符绝对路径；改用系统自带 bsdtar
     const tarBin = process.platform === 'win32'
