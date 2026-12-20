@@ -34,7 +34,7 @@
 - **外部数据**：`https://photon.komoot.io/api/`（OpenStreetMap 实时 POI 与地理编码），无 API Key。
 
 ```
-浏览器 ──HTTPS──▶ Cloudflare Tunnel ──▶ supervisor :3100 ──▶ 子进程 server.mjs（当前发布版本）
+浏览器 ──HTTPS──▶ localhost.run 反向隧道 ──▶ supervisor :3100 ──▶ 子进程 server.mjs（当前发布版本）
                                               │
                                               ├─ /internal/deploy    （x-deploy-token 校验，蓝绿切换）
                                               ├─ /internal/rollback  （回滚到上一版本）

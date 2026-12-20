@@ -5,13 +5,13 @@
 ## 1. 运行环境
 
 - Node.js ≥ 22.5（使用内置 `node:sqlite`、`node:http`，无第三方运行时依赖）
-- 一个可执行 `node` 的主机（本实训为 Windows 本机），以及一个能把本机端口暴露为 HTTPS 的隧道（本实训使用 `cloudflared`）
+- 一个可执行 `node` 的主机（本实训为 Windows 本机），以及一个能把本机端口暴露为 HTTPS 的隧道（本实训使用 `ssh -R` 反向隧道，经 localhost.run 提供 HTTPS 入口）
 
 ## 2. 生产环境变量（服务器 `.env`，不入库）
 
 ```dotenv
 PORT=3100               # supervisor 对外监听端口
-HOST=127.0.0.1          # 仅本机回环监听，公网流量经 Cloudflare Tunnel 进入
+HOST=127.0.0.1          # 仅本机回环监听，公网流量经 HTTPS 反向隧道进入
 DATA_DIR=D:/path/to/data # SQLite 数据目录（放在仓库之外或 data/，已 gitignore）
 DEPLOY_TOKEN=<64 位随机字符串>  # 与 GitHub Secret DEPLOY_TOKEN 一致
 COOKIE_SECURE=auto
@@ -38,12 +38,24 @@ npm start                # = node scripts/build.mjs && node src/supervisor.mjs
 
 ## 4. 暴露公网 HTTPS
 
+主方案（localhost.run 免费 SSH 反向隧道，无需注册；Git Bash / OpenSSH 自带 `ssh`）：
+
+```bash
+ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+    -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+    -R 80:127.0.0.1:3100 nokey@localhost.run
+```
+
+日志中出现 `https://<随机子域>.app.lhr.life tunneled with tls termination` 即线上地址（免费线路会有约 1 秒左右延迟）。
+该地址绑定当前 ssh 会话，重连后子域会变化，需要同步更新仓库 Secret `DEPLOY_URL`。
+
+备用方案（cloudflared Quick Tunnel）：
+
 ```bash
 cloudflared tunnel --url http://127.0.0.1:3100 --no-autoupdate
 ```
 
-日志中 `https://<随机子域>.trycloudflare.com` 即线上地址。Quick Tunnel 每次重启域名会变化；变化后需同步更新仓库 Secret `DEPLOY_URL`。
-若要稳定域名，可改用 Cloudflare Named Tunnel（自有域名 + `cloudflared tunnel run`），服务端无需改动。
+日志中输出 `https://<随机子域>.trycloudflare.com`。本机所在出口 IP 触发过 Cloudflare `429` 限流时该方案会失败，因此仅作备用。
 
 ## 5. 配置 GitHub Secrets
 
@@ -51,7 +63,7 @@ cloudflared tunnel --url http://127.0.0.1:3100 --no-autoupdate
 
 | Secret | 值 |
 |--------|-----|
-| `DEPLOY_URL` | 如 `https://xxxx.trycloudflare.com`（末尾不带 `/`） |
+| `DEPLOY_URL` | 如 `https://xxxxxxxx.app.lhr.life`（末尾不带 `/`） |
 | `DEPLOY_TOKEN` | 与服务器 `.env` 的 `DEPLOY_TOKEN` 相同 |
 
 ## 6. 自动发布流程
