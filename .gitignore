@@ -1,0 +1,19 @@
+# dependencies / build output
+node_modules/
+dist/
+
+# local runtime data: SQLite database, release archives, logs
+data/
+.local-data/
+*.log
+
+# secrets & local env
+.env
+.env.*
+!.env.example
+
+# editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

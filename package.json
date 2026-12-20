@@ -1,0 +1,18 @@
+{
+  "name": "today-eat",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "今天吃什么 —— 基于定位的 5km 附近美食随机决策 Web 应用",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node scripts/build.mjs && node src/supervisor.mjs",
+    "dev": "node scripts/build.mjs && node src/server.mjs",
+    "build": "node scripts/build.mjs",
+    "lint": "node scripts/lint.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "seed": "node scripts/seed.mjs"
+  }
+}
