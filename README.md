@@ -6,8 +6,8 @@
 
 | 项目 | 地址 |
 |------|------|
-| 线上访问地址 | https://uo00vb-ip-120-230-78-237.tunnelmole.net |
-| 健康检查 | https://uo00vb-ip-120-230-78-237.tunnelmole.net/health |
+| 线上访问地址 | https://1zylzq-ip-183-36-200-152.tunnelmole.net |
+| 健康检查 | https://1zylzq-ip-183-36-200-152.tunnelmole.net/health |
 | Git 仓库 | https://github.com/liweha/today-eat |
 | 演示账号 | `demo` / `Demo@12345`（登录页可「一键体验演示账号」） |
 
