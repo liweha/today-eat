@@ -3,7 +3,7 @@
 > 项目：**今天吃什么（Today Eat）** —— 基于定位的 5km 附近美食随机决策 Web 应用
 > 开发方式：AI 编程工具辅助（Vibe Coding），人工负责需求判断、审查、纠偏与验收
 > 代码仓库：https://github.com/liweha/today-eat
-> 线上地址：https://1zylzq-ip-183-36-200-152.tunnelmole.net
+> 线上地址：https://tnr3jc-ip-183-8-209-93.tunnelmole.net
 
 本文件记录 6 轮主要迭代：每轮包含「提示词 → AI 产出 → 审查/测试发现的问题 → 修正与证据」。其中第 3、4、5 轮都包含 **AI 出错后被测试 / 流水线真实捕获** 的记录。
 
