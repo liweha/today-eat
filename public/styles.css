@@ -306,7 +306,9 @@ code { background: #f5ead9; padding: 1px 5px; border-radius: 5px; font-size: 0.9
 .notice { display: flex; gap: 8px; align-items: flex-start; padding: 9px 11px; border-radius: 12px; font-size: 12px; line-height: 1.55; margin-bottom: 9px; }
 .notice.warn { background: #fff4dd; color: #7c5310; border: 1px solid #f0d6a5; }
 .notice.info { background: #f6efe4; color: var(--ink-2); border: 1px solid var(--line); }
-.notice .icon { margin-top: 1px; }
+.notice .icon { margin-top: 1px; flex-shrink: 0; }
+.notice .notice-text { flex: 1; min-width: 0; }
+.notice .notice-action { margin-left: auto; align-self: center; flex-shrink: 0; white-space: nowrap; padding: 3px 9px; font-size: 12px; }
 
 .draw-stage {
   flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 286px;

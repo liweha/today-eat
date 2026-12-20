@@ -80,6 +80,17 @@ export function mapOsmCategory(amenity, tags = {}, name = '') {
   return 'other';
 }
 
+/** 将高德 POI 的 type（如「餐饮服务;中餐厅;川菜;」）与店名映射到产品分类。 */
+export function mapAmapCategory(type = '', name = '') {
+  const text = `${type || ''} ${name || ''}`.toLowerCase();
+  if (/火锅|烧烤|烤肉|串串|铁板烧|hotpot|bbq|barbecue/.test(text)) return 'hotpot_bbq';
+  if (/面馆|面食|拉面|米线|米粉|粉面|饺子|馄饨|抄手|包子|noodle|ramen/.test(text)) return 'noodles';
+  if (/咖啡|茶艺|奶茶|甜品|糕饼|面包|蛋糕|冷饮|饮品|coffee|cafe|dessert|bakery/.test(text)) return 'cafe';
+  if (/快餐厅|肯德基|麦当劳|汉堡|披萨|比萨|快餐|小吃|简餐|kfc|mcdonald|burger|pizza|fast/.test(text)) return 'fastfood';
+  if (/中餐厅|外国餐厅|正餐|川菜|粤菜|湘菜|东北菜|自助餐|restaurant/.test(text)) return 'chinese';
+  return 'other';
+}
+
 /** 去除控制字符、合并空白并裁剪长度（不抛错，用于解析/清洗）。 */
 export function cleanString(value, max = 200) {
   if (typeof value !== 'string') return '';

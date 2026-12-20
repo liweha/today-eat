@@ -28,7 +28,7 @@
 | # | 功能 | 说明 | 类型 |
 |---|------|------|------|
 | F1 | 账号与数据隔离 | 注册/登录/退出；密码 `scrypt` 加盐哈希；会话 Cookie 仅 `HttpOnly`；清单、条目、抽取历史全部按 `user_id` 隔离，越权访问统一返回 404。 | 核心 |
-| F2 | 附近 5km 实时搜索 | 浏览器定位或输入地标（服务端 Photon 地理编码）；后端调用 OpenStreetMap Photon 实时搜索餐饮 POI，按 Haversine 公式严格过滤 ≤ 5000m，返回距离、地址、分类；10 分钟缓存 + 24 小时陈旧缓存兜底。 | 核心 |
+| F2 | 附近 5km 实时搜索 | 浏览器定位或输入地标（服务端 Photon 地理编码）；后端优先调用高德地图 Web 服务（配置 `AMAP_KEY` 时）实时搜索 5km 内餐饮 POI，未配置 / 失败 / 0 结果时回退 OpenStreetMap Photon；按 Haversine 公式严格过滤 ≤ 5000m，返回距离、地址、分类与数据来源；10 分钟缓存 + 24 小时陈旧缓存兜底，空结果不缓存。 | 核心 |
 | F3 | 随机抽一个 | 服务端使用 `crypto.randomInt` 等概率抽取；支持「附近 5km」与「我的清单」两种池、分类筛选、排除不想吃/刚抽过的；结果写入抽取历史；「就吃这个」标记已采纳。 | 核心 |
 | F4 | 自定义美食清单 | 多清单增删；单条添加；**多行文本/CSV 文件批量导入**（名称、分类、距离、备注）；收藏、屏蔽、删除、搜索；CSV 导出；抽取时自动跳过已屏蔽项。 | 核心 |
 | F5 | 可视化抽签雷达 | 将候选按方位与距离投影到 SVG 雷达盘，抽中后高亮落点，抽取过程有滚动动效，并支持减少动态效果偏好。 | 亮点 |
@@ -81,7 +81,7 @@ nearby_cache(cache_key PK, payload, fetched_at)
 
 - `GET /api/nearby?lat=&lon=&category=&refresh=1`
   - `lat∈[-90,90]`，`lon∈[-180,180]`；`category` 可选（见 §4.6）。
-  - `200 {"center":{"lat":..,"lon":..},"radiusM":5000,"source":"OpenStreetMap · Photon","fetchedAt":"ISO","cached":false,"stale":false,"count":16,"items":[{id,name,category,categoryLabel,distanceM,address,lat,lon}]}`
+  - `200 {"center":{"lat":..,"lon":..},"radiusM":5000,"source":"高德地图 · AMap 或 OpenStreetMap · Photon","fetchedAt":"ISO","cached":false,"stale":false,"count":16,"items":[{id,name,category,categoryLabel,distanceM,address,lat,lon}]}`
   - `502 NEARBY_UPSTREAM`：上游全部超时/失败且无可用缓存。
 - `GET /api/geo/search?q=春熙路`
   - `200 {"place":{label,lat,lon}}`；无结果 `404 PLACE_NOT_FOUND`；上游失败 `502 GEO_UPSTREAM`。
@@ -160,6 +160,6 @@ nearby_cache(cache_key PK, payload, fetched_at)
 ## 8. 设计取舍
 
 - **为什么零运行时依赖**：Node 22 已内置 `http`、`node:sqlite`、`crypto`、`fetch`、`node:test`，无需 Express/ORM/前端框架。安装秒级完成、CI 稳定、攻击面小，也避免部署沙箱下载依赖失败。
-- **为什么用 Photon 而不是高德/腾讯地图**：商业地图 Web 服务需要 API Key，引入密钥管理与配额限制；OpenStreetMap Photon 无需密钥、支持 CORS 与按坐标搜索，符合「不把密钥写进前端/仓库」的要求。代价是中国部分城市 POI 覆盖较稀疏，因此提供地标切换、明确提示与自定义清单兜底。
+- **为什么高德优先、Photon 兜底**：OSM 在中国大陆的餐饮 POI 覆盖非常稀疏（实测广州花都秀全街道 5km 内为 0），只用 Photon 会出现「附近明明很多餐馆却抽不到」。因此高德作为首选数据源（需 `AMAP_KEY`，只存服务端 `.env`，不下发前端），无 Key / 请求失败 / 返回 0 时自动回退 Photon（同时覆盖海外）；空结果不缓存并在提示中说明「数据源未收录 ≠ 附近没有餐馆」。
 - **为什么随机放在服务端**：使用 `crypto.randomInt` 保证等概率，避免前端可篡改结果；同时便于测试与记录历史。
 - **为什么自建蓝绿部署**：托管沙箱只暴露单端口，不提供原生滚动发布；由 supervisor 监听公网端口、子进程运行新版本、健康检查通过后切流，失败自动保留旧版本，用最小复杂度实现可验证的零停机与回滚。

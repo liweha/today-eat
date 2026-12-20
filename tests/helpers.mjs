@@ -45,6 +45,47 @@ export function createFakePhoton(options = {}) {
   return { fetchImpl, state };
 }
 
+/** 生成 5km 内的假高德 POI：合法项 + 超距、空名等应被过滤的项。 */
+export function sampleAmapPois() {
+  const base = { pname: '四川省', cityname: '成都市', adname: '锦江区' };
+  return [
+    { id: 'B001', name: '川味小炒', type: '餐饮服务;中餐厅;川菜;', address: '春熙路10号', location: '104.0815,30.659', distance: '222', ...base },
+    { id: 'B002', name: '蜀大侠火锅', type: '餐饮服务;中餐厅;火锅店;', address: '总府路2号', location: '104.0820,30.668', distance: '1225', ...base },
+    { id: 'B003', name: '瑞幸咖啡', type: '餐饮服务;咖啡厅;咖啡厅;', address: '春熙路88号', location: '104.0805,30.660', distance: '334', ...base },
+    { id: 'B004', name: '兰州拉面', type: '餐饮服务;中餐厅;面馆;', address: '红星路5号', location: '104.0830,30.6615', distance: '590', ...base },
+    { id: 'B006', name: '肯德基', type: '餐饮服务;快餐厅;肯德基;', address: ['[]'], location: '104.0820,30.658', distance: '157', ...base, __page: 2 },
+    { id: 'B008', name: '无名小店', type: '餐饮服务;中餐厅;', address: ['[]'], location: '104.0810,30.6573', distance: '33', ...base },
+    { id: 'B005', name: '远方餐厅', type: '餐饮服务;中餐厅;', address: '很远', location: '104.0810,30.720', distance: '7000', ...base },
+    { id: 'B007', name: '', type: '餐饮服务;中餐厅;', address: '空名', location: '104.0810,30.658', distance: '110', ...base },
+  ];
+}
+
+/** 假高德 Web 服务（周边搜索）：记录请求 URL、按 page 分页返回 pois；可注入失败或空结果。 */
+export function createFakeAmap(options = {}) {
+  const state = { calls: [], fail: false, invalidKey: false };
+  async function fetchImpl(url) {
+    state.calls.push(String(url));
+    if (state.fail) throw new Error('connect ETIMEDOUT (fake amap)');
+    if (state.invalidKey) {
+      return jsonResponse({ status: '0', info: 'INVALID_USER_KEY', infocode: '10001' });
+    }
+    const parsed = new URL(String(url));
+    const page = Number(parsed.searchParams.get('page') || '1');
+    const source = options.pois || sampleAmapPois();
+    const list = source.filter((p) => (p.__page || 1) === page).map(({ __page, ...rest }) => rest);
+    return jsonResponse({ status: '1', info: 'OK', infocode: '10000', count: String(list.length), pois: list });
+  }
+  return { fetchImpl, state };
+}
+
+/** 把高德与 Photon 两个假上游按请求域名/路径分流。 */
+export function routeFetch({ amap, photon, amapHost = 'amap.test' }) {
+  return (url, opts) => {
+    if (String(url).includes(amapHost)) return amap.fetchImpl(url, opts);
+    return photon.fetchImpl(url, opts);
+  };
+}
+
 function jsonResponse(data, status = 200) {
   return {
     ok: status >= 200 && status < 300,

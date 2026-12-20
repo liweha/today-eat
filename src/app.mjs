@@ -165,6 +165,9 @@ export function createApp(options = {}) {
     db,
     fetchImpl: options.fetchImpl,
     baseUrl: options.photonBaseUrl,
+    amapKey: options.amapKey,
+    amapBaseUrl: options.amapBaseUrl,
+    amapPages: options.amapPages,
     now: options.now,
     sleep: options.sleep,
     timeoutMs: options.timeoutMs,
@@ -699,7 +702,7 @@ export function createApp(options = {}) {
 
     if (candidates.length === 0) {
       const message = mode === 'nearby'
-        ? '5 公里内没有可抽取的候选：换个分类、恢复已排除的店，或导入自己的美食清单'
+        ? `${meta.source || '公开地图数据源'} 在 5 公里内没有可抽取的候选：可能该区域未被公开地图收录（不代表附近没有餐馆）。可换地标 / 分类、恢复已排除的店，或在「我的清单」导入自己的美食`
         : '当前清单里没有可抽取的候选：换个分类、恢复被屏蔽的项，或添加几条美食';
       throw conflict(message, 'NO_CANDIDATES');
     }

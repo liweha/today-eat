@@ -59,6 +59,7 @@
     cacheNotice: '',
     drawing: false,
     currentPick: null,
+    pickSource: '',
     excluded: {},
     history: [],
     stats: null,
@@ -530,7 +531,7 @@
 
     var locText = state.centerLabel || (state.center ? '已选位置' : '还没有定位');
     var locSub = state.center
-      ? ('中心点 ' + state.center.lat.toFixed(4) + ', ' + state.center.lon.toFixed(4) + ' · 半径 5 km' + (state.nearby ? ' · ' + (state.nearby.cached ? '缓存结果' : '实时检索') : ''))
+      ? ('中心点 ' + state.center.lat.toFixed(4) + ', ' + state.center.lon.toFixed(4) + ' · 半径 5 km' + (state.nearby ? ' · ' + (state.nearby.source || '附近搜索') + ' · ' + (state.nearby.cached ? '缓存结果' : '实时检索') : ''))
       : '点击右侧按钮获取当前位置，或在下方搜索地标。定位仅用于本次搜索，不会保存到服务器日志。';
 
     var locBtn = h('button', { class: 'btn btn-primary btn-loc', type: 'button', onclick: locateMe },
@@ -710,7 +711,12 @@
     if (state.cacheNotice) {
       noticeEl = h('div', { class: 'notice warn' }, icon('clock', 'icon-sm'), h('span', { text: state.cacheNotice }));
     } else if (state.mode === 'nearby' && nearby && nearby.count === 0 && !state.nearbyLoading) {
-      noticeEl = h('div', { class: 'notice warn' }, icon('pin', 'icon-sm'), h('span', { text: '附近 5 公里内没有检索到公开地图收录的餐饮，换个地标，或导入自己的清单来抽。' }));
+      var srcName = nearby.source || '公开地图数据源';
+      noticeEl = h('div', { class: 'notice warn' },
+        icon('pin', 'icon-sm'),
+        h('span', { class: 'notice-text', text: srcName + ' 在当前位置 5 公里内暂未收录餐饮（不代表附近没有餐馆）。可重新搜索，或导入自己的美食清单。' }),
+        h('button', { class: 'btn btn-sm notice-action', type: 'button', disabled: state.nearbyLoading, onclick: function () { loadNearby(true); } }, icon('refresh', 'icon-sm'), '重新搜索'),
+      );
     } else if (state.mode === 'list' && state.listItems.filter(function (i) { return !i.isBlocked; }).length === 0) {
       noticeEl = h('div', { class: 'notice info' }, icon('list', 'icon-sm'), h('span', { text: '当前清单还没有可抽取的美食，去「我的清单」添加或导入几条吧。' }));
     }
@@ -752,7 +758,7 @@
         ),
         h('h3', { class: 'result-name', text: pick.name }),
         meta,
-        h('p', { class: 'result-source', text: '来源：' + (pick.source === 'list' ? '我的清单' : 'OpenStreetMap · Photon') + ' · 候选 ' + (state.lastCandidateCount || '—') + ' 个中随机 1 个' + (pick.mode === 'list' ? '' : ' · 距离按直线计算') }),
+        h('p', { class: 'result-source', text: '来源：' + (pick.source === 'list' ? '我的清单' : (state.pickSource || (state.nearby && state.nearby.source) || '附近搜索')) + ' · 候选 ' + (state.lastCandidateCount || '—') + ' 个中随机 1 个' + (pick.mode === 'list' ? '' : ' · 距离按直线计算') }),
         actions,
       )];
     } else if (pick && pick.error) {
@@ -977,6 +983,7 @@
       var data = results[1].data;
       state.currentPick = Object.assign({}, data.pick, { accepted: false });
       state.lastCandidateCount = data.candidateCount;
+      state.pickSource = data.source || '';
       state.cacheNotice = data.notice || '';
       renderApp();
       refreshStats();
@@ -990,6 +997,7 @@
       if (ticker) clearInterval(ticker);
       state.drawing = false;
       state.currentPick = { error: err.message || '抽取失败，请稍后重试' };
+      state.pickSource = '';
       state.cacheNotice = '';
       renderApp();
     });
@@ -1071,6 +1079,7 @@
     state.nearbyLoading = true;
     state.nearbyError = '';
     state.cacheNotice = '';
+    state.pickSource = '';
     if (state.view === 'nearby') renderApp();
     var url = '/api/nearby?lat=' + encodeURIComponent(state.center.lat) + '&lon=' + encodeURIComponent(state.center.lon) + (refresh ? '&refresh=1' : '');
     api(url).then(function (res) {
@@ -1078,6 +1087,7 @@
       state.nearbyLoading = false;
       state.nearbyError = '';
       state.cacheNotice = res.data.notice || '';
+      if (state.currentPick && state.currentPick.error) state.currentPick = null;
       if (state.view === 'nearby') renderApp();
     }).catch(function (err) {
       state.nearbyLoading = false;

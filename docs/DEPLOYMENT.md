@@ -15,6 +15,7 @@ HOST=127.0.0.1          # 仅本机回环监听，公网流量经 HTTPS 反向�
 DATA_DIR=D:/path/to/data # SQLite 数据目录（放在仓库之外或 data/，已 gitignore）
 DEPLOY_TOKEN=<64 位随机字符串>  # 与 GitHub Secret DEPLOY_TOKEN 一致
 COOKIE_SECURE=auto
+AMAP_KEY=<高德 Web 服务 Key>     # 推荐；为空时仅用 OSM Photon（中国大陆部分区域 POI 很稀）
 ```
 
 生成令牌：`node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`。
@@ -117,5 +118,6 @@ curl -sS "$DEPLOY_URL/health"
 | 返回 401 `BAD_DEPLOY_TOKEN` | GitHub Secret 与服务器 `.env` 不一致 |
 | 返回 502 `DEPLOY_FAILED` | 查看 supervisor 日志中 `deploy_failed` 的 `message`（多为包结构不对或新版本启动失败） |
 | 部署返回 200 但冒烟仍为旧版本 | 检查 `DEPLOY_URL` 是否指向当前隧道域名；`/internal/status` 的 `active.sha` 是否更新 |
-| 附近搜索返回 502 `NEARBY_UPSTREAM` | 上游 Photon 不可达且无 24h 内缓存；稍后重试，或让用户使用「我的清单」模式 |
+| 附近搜索返回 502 `NEARBY_UPSTREAM` | 高德与 Photon 均不可达且无 24h 内缓存；检查 .env 中 AMAP_KEY 是否有效、服务器外网是否正常，稍后重试 |
+| 附近结果为 0 但用户说附近有餐馆 | 先看响应 `source`：若为 Photon（OSM），说明该区域 OSM 未收录餐饮；在 `.env` 配置 `AMAP_KEY` 后重启并刷新；空结果不缓存，点「重新搜索」即可重新请求 |
 | 页面 502 `UPSTREAM_UNAVAILABLE` | supervisor 正在切换版本或子进程重启中，数秒后自动恢复 |
