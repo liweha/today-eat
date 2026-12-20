@@ -1,0 +1,126 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: 质量门禁（lint · test · build）
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci --no-audit --no-fund
+
+      - name: 代码检查 lint
+        run: npm run lint
+
+      - name: 自动化测试
+        run: npm test
+
+      - name: 构建前端产物
+        run: npm run build
+
+      - name: 打包发布产物（仅非 PR）
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          tar -czf release/release.tgz \
+            --exclude='./node_modules' --exclude='./data' --exclude='./.env' \
+            --exclude='./.git' --exclude='./release' --exclude='./.local-data' .
+          ls -lh release/release.tgz
+
+      - name: 上传发布包
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-tgz
+          path: release/release.tgz
+          retention-days: 3
+
+  deploy:
+    name: 蓝绿部署到线上
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      DEPLOY_URL: ${{ secrets.DEPLOY_URL }}
+      DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+      SHA: ${{ github.sha }}
+    steps:
+      - name: 下载发布包
+        uses: actions/download-artifact@v4
+        with:
+          name: release-tgz
+          path: release
+
+      - name: 检查部署密钥
+        run: |
+          test -n "$DEPLOY_URL" || { echo "::error::缺少 DEPLOY_URL secret"; exit 1; }
+          test -n "$DEPLOY_TOKEN" || { echo "::error::缺少 DEPLOY_TOKEN secret"; exit 1; }
+          echo "目标环境: $DEPLOY_URL"
+
+      - name: 上传发布包（supervisor 蓝绿切换）
+        id: deploy
+        run: |
+          set -euo pipefail
+          VERSION="${SHA:0:7}"
+          echo "deploy version=$VERSION"
+          code=$(curl -sS -m 90 -o deploy.out -w '%{http_code}' -X POST "$DEPLOY_URL/internal/deploy" \
+            -H "x-deploy-token: $DEPLOY_TOKEN" \
+            -H "x-deploy-sha: $SHA" \
+            -H "Content-Type: application/gzip" \
+            --data-binary @release/release.tgz)
+          cat deploy.out; echo
+          echo "http=$code"
+          test "$code" = "200"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: 线上冒烟校验 /health
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.deploy.outputs.version }}"
+          for i in 1 2 3 4 5 6; do
+            body=$(curl -sS -m 15 "$DEPLOY_URL/health" || true)
+            echo "attempt $i: $body"
+            if echo "$body" | grep -q '"status":"ok"' && echo "$body" | grep -q "\"version\":\"$VERSION\""; then
+              echo "healthy version=$VERSION"
+              exit 0
+            fi
+            sleep 4
+          done
+          echo "::error::冒烟失败：线上版本不是 $VERSION"
+          exit 1
+
+      - name: 失败自动回滚
+        if: failure()
+        run: |
+          echo "::warning::部署或冒烟失败，触发自动回滚"
+          curl -sS -m 60 -X POST "$DEPLOY_URL/internal/rollback" \
+            -H "x-deploy-token: $DEPLOY_TOKEN" \
+            -H "Content-Type: application/json" -d '{}' || true
+          echo
+          curl -sS -m 15 "$DEPLOY_URL/health" || true
+
+      - name: 输出部署结果
+        if: success()
+        run: echo "✅ 已上线 $DEPLOY_URL （version=${{ steps.deploy.outputs.version }}）"
